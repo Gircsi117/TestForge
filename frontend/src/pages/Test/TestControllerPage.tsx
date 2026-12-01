@@ -1,89 +1,57 @@
-import React, { useEffect, useRef, useState } from "react";
-import type { Category } from "../../types/category.type";
+import React, { useRef, useState } from "react";
 import type { Task } from "../../types/task.type";
-import ForgeAxios from "../../modules/axios.module";
 import InputHolder from "../../components/input/InputHolder";
 import Button from "../../components/button/Button";
 import { FaSave, FaTrash, FaShare } from "react-icons/fa";
 import { toast } from "react-toastify";
 import { getErrorMessage } from "../../modules/error.module";
-import type { Test } from "../../types/test.type";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLoaderData, useNavigate } from "react-router";
 import { BiSolidCategory } from "react-icons/bi";
 import { TASK_TYPE_META } from "../../constants/taskTypeMeta";
 import Section from "../../components/section/Section";
 import Label from "../../components/label/Label";
+import { getTasks } from "../../services/task.service";
+import { createTest, deleteTest, updateTest } from "../../services/test.service";
+import type { TestControllerData } from "./test.data";
 
 type Props = {
   type: "new" | "edit";
 };
 
 const TestControllerPage: React.FC<Props> = ({ type }) => {
-  const { id } = useParams();
   const navigate = useNavigate();
+  const { categories, test, ...data } = useLoaderData() as TestControllerData;
 
-  const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(
-    null,
+    test?.categoryId ?? null,
   );
-  const [test, setTest] = useState<Test | null>(null);
-  const [availableTasks, setAvailableTasks] = useState<Task[]>([]);
-  const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
-  const [allowBack, setAllowBack] = useState<boolean>(true);
+  const [availableTasks, setAvailableTasks] = useState<Task[]>(data.availableTasks);
+  const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>(
+    (test?.tasks ?? []).map((t) => t.id),
+  );
+  const [allowBack, setAllowBack] = useState<boolean>(test?.allowBack ?? true);
 
   const nameRef = useRef<HTMLInputElement>(null);
   const questionCountRef = useRef<HTMLInputElement>(null);
   const timeRef = useRef<HTMLInputElement>(null);
 
-  const getCategories = async () => {
+  // A kiválasztott kategória feladatai (új tesztnél, kategóriaváltáskor)
+  const loadTasks = async (categoryId: string) => {
     try {
-      const res = await ForgeAxios({ method: "GET", url: "/category" });
-      setCategories(res.data.categories || []);
+      setAvailableTasks(await getTasks(categoryId));
     } catch (error) {
-      console.log(error);
-    }
-  };
-
-  const getTest = async () => {
-    try {
-      const res = await ForgeAxios({ method: "GET", url: `/test/${id}` });
-      setTest(res.data.test || null);
-    } catch (error) {
-      console.log(error);
-      toast.error(getErrorMessage(error as Error));
-    }
-  };
-
-  const getTasks = async (categoryId: string) => {
-    try {
-      const res = await ForgeAxios({
-        method: "GET",
-        url: `/task/${categoryId}`,
-      });
-      setAvailableTasks(res.data.tasks || []);
-    } catch (error) {
-      console.log(error);
-      toast.error(getErrorMessage(error as Error));
+      toast.error(getErrorMessage(error));
       setAvailableTasks([]);
     }
   };
 
-  useEffect(() => {
-    getCategories();
-    if (type === "edit") getTest();
-  }, []);
-
-  useEffect(() => {
-    if (test) {
-      nameRef.current!.value = test.name;
-      questionCountRef.current!.value = test.questionCount.toString();
-      timeRef.current!.value = test.time.toString();
-      setAllowBack(test.allowBack);
-      setSelectedCategoryId(test.categoryId);
-      getTasks(test.categoryId);
-      setSelectedTaskIds((test.tasks || []).map((t) => t.id));
-    }
-  }, [test]);
+  const readValues = () => ({
+    name: nameRef.current?.value ?? "",
+    questionCount: questionCountRef.current?.valueAsNumber || 0,
+    time: timeRef.current?.valueAsNumber || 0,
+    allowBack,
+    taskIds: selectedTaskIds,
+  });
 
   const toggleTask = (taskId: string) => {
     setSelectedTaskIds((prev) =>
@@ -97,82 +65,51 @@ const TestControllerPage: React.FC<Props> = ({ type }) => {
     if (selectedCategoryId === categoryId) return;
     setSelectedCategoryId(categoryId);
     setSelectedTaskIds([]);
-    getTasks(categoryId);
+    loadTasks(categoryId);
   };
 
-  const createTest = async () => {
+  const handleCreate = async () => {
+    const values = readValues();
+    if (!values.name || !selectedCategoryId) {
+      toast.error("Kérem töltse ki az összes mezőt!");
+      return;
+    }
+
     try {
-      const name = nameRef.current?.value;
-      const questionCount = questionCountRef.current?.valueAsNumber || 0;
-      const time = timeRef.current?.valueAsNumber || 0;
-
-      if (!name || !selectedCategoryId) {
-        toast.error("Kérem töltse ki az összes mezőt!");
-        return;
-      }
-
-      const res = await ForgeAxios({
-        method: "POST",
-        url: "/test",
-        data: {
-          name,
-          questionCount,
-          time,
-          allowBack,
-          categoryId: selectedCategoryId,
-          taskIds: selectedTaskIds,
-        },
-      });
-
-      toast.success(res.data.message || "Teszt sikeresen létrehozva!");
+      const created = await createTest(selectedCategoryId, values);
+      toast.success("Teszt sikeresen létrehozva!");
+      navigate(`/tests/edit/${created.id}`, { replace: true });
     } catch (error) {
-      console.error(error);
-      toast.error(getErrorMessage(error as Error));
+      toast.error(getErrorMessage(error));
     }
   };
 
-  const updateTest = async () => {
+  const handleUpdate = async () => {
+    if (!test) return;
+    const values = readValues();
+    if (!values.name) {
+      toast.error("Kérem töltse ki az összes mezőt!");
+      return;
+    }
+
     try {
-      const name = nameRef.current?.value;
-      const questionCount = questionCountRef.current?.valueAsNumber || 0;
-      const time = timeRef.current?.valueAsNumber || 0;
-
-      if (!name) {
-        toast.error("Kérem töltse ki az összes mezőt!");
-        return;
-      }
-
-      const res = await ForgeAxios({
-        method: "PUT",
-        url: `/test/${id}`,
-        data: {
-          name,
-          questionCount,
-          time,
-          allowBack,
-          taskIds: selectedTaskIds,
-        },
-      });
-
-      toast.success(res.data.message || "Teszt sikeresen módosítva!");
+      await updateTest(test.id, values);
+      toast.success("Teszt sikeresen módosítva!");
     } catch (error) {
-      console.error(error);
-      toast.error(getErrorMessage(error as Error));
+      toast.error(getErrorMessage(error));
     }
   };
 
-  const deleteTest = async () => {
+  const handleDelete = async () => {
+    if (!test) return;
     try {
-      const res = await ForgeAxios({ method: "DELETE", url: `/test/${id}` });
-      toast.success(res.data.message || "Teszt sikeresen törölve!");
-      navigate(-1);
+      await deleteTest(test.id);
+      toast.success("Teszt sikeresen törölve!");
+      navigate("/tests");
     } catch (error) {
-      console.error(error);
-      toast.error(getErrorMessage(error as Error));
+      toast.error(getErrorMessage(error));
     }
   };
-
-  if (type === "edit" && !test) return <main>Loading...</main>;
 
   const isOwner = test ? test.isOwner : true;
   const canEdit = test ? test.canEdit : true;
@@ -189,19 +126,19 @@ const TestControllerPage: React.FC<Props> = ({ type }) => {
         }}
       >
         {type === "new" && (
-          <Button icon={<FaSave />} onClick={createTest} style={{ width: "auto" }}>
+          <Button icon={<FaSave />} onClick={handleCreate} style={{ width: "auto" }}>
             Létrehozás
           </Button>
         )}
         {type === "edit" && canEdit && (
-          <Button icon={<FaSave />} onClick={updateTest} style={{ width: "auto" }}>
+          <Button icon={<FaSave />} onClick={handleUpdate} style={{ width: "auto" }}>
             Módosítás
           </Button>
         )}
         {type === "edit" && isOwner && (
           <Button
             icon={<FaTrash />}
-            onClick={deleteTest}
+            onClick={handleDelete}
             style={{
               width: "auto",
               background: "linear-gradient(180deg,#b91c1c,#991b1b)",
@@ -219,6 +156,7 @@ const TestControllerPage: React.FC<Props> = ({ type }) => {
           <input
             type="text"
             ref={nameRef}
+            defaultValue={test?.name ?? ""}
             placeholder="Add meg a teszt nevét..."
           />
         </InputHolder>
@@ -235,11 +173,11 @@ const TestControllerPage: React.FC<Props> = ({ type }) => {
               type="number"
               min={0}
               ref={questionCountRef}
-              defaultValue={0}
+              defaultValue={test?.questionCount ?? 0}
             />
           </InputHolder>
           <InputHolder text="Kitöltési idő (perc)">
-            <input type="number" min={0} ref={timeRef} defaultValue={0} />
+            <input type="number" min={0} ref={timeRef} defaultValue={test?.time ?? 0} />
           </InputHolder>
         </div>
 

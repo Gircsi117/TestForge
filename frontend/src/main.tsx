@@ -1,13 +1,8 @@
-//import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
 import "./styles/style.scss";
-import App from "./pages/App.tsx";
-import { BrowserRouter } from "react-router-dom";
+import { createRoot } from "react-dom/client";
+import { loadSession } from "./services/auth.service";
 
-createRoot(document.getElementById("root")!).render(
-  <>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
-  </>,
-);
+await loadSession();
+const { default: Route } = await import("./pages/Route");
+
+createRoot(document.getElementById("root")!).render(<Route />);

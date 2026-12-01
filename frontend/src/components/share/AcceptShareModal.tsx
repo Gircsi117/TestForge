@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { toast } from "react-toastify";
-import ForgeAxios from "../../modules/axios.module";
+import { acceptShare } from "../../services/share.service";
 import { getErrorMessage } from "../../modules/error.module";
 import Button from "../button/Button";
 import { FaKey } from "react-icons/fa6";
@@ -24,16 +24,12 @@ const AcceptShareModal: React.FC<Props> = ({ onAccepted }) => {
 
     setLoading(true);
     try {
-      const res = await ForgeAxios({
-        method: "POST",
-        url: "/share/accept",
-        data: { code },
-      });
-      toast.success(res.data.message || "Sikeresen hozzáadva!");
+      const result = await acceptShare(code);
+      toast.success(result.message || "Sikeresen hozzáadva!");
       setOpen(false);
       onAccepted?.();
     } catch (error) {
-      toast.error(getErrorMessage(error as Error));
+      toast.error(getErrorMessage(error));
     } finally {
       setLoading(false);
     }

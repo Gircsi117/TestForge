@@ -1,30 +1,12 @@
-import { useEffect, useState } from "react";
-import ForgeAxios from "../../modules/axios.module";
-import { getErrorMessage } from "../../modules/error.module";
-import { toast } from "react-toastify";
-import type { History } from "../../types/history.type";
+import { useLoaderData } from "react-router";
 import { MdTimer } from "react-icons/md";
 import { AiOutlineFileDone } from "react-icons/ai";
 import { FaTrophy } from "react-icons/fa";
 import { formatElapsedTime, formatDate } from "../../modules/time.module";
+import type { homeLoader } from "./home.data";
 
 const HomePage = () => {
-  const [history, setHistory] = useState<History[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetch = async () => {
-      try {
-        const res = await ForgeAxios({ method: "GET", url: "/history" });
-        setHistory(res.data.history || []);
-      } catch (error) {
-        toast.error(getErrorMessage(error as Error));
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetch();
-  }, []);
+  const history = useLoaderData<typeof homeLoader>();
 
   const totalCount = history.length;
   const avgPercent =
@@ -48,8 +30,6 @@ const HomePage = () => {
         );
 
   const recent = history.slice(0, 10);
-
-  if (loading) return <main className="page">Betöltés...</main>;
 
   return (
     <main className="page">

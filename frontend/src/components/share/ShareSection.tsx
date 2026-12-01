@@ -1,50 +1,45 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "react-toastify";
-import ForgeAxios from "../../modules/axios.module";
 import { getErrorMessage } from "../../modules/error.module";
-import type { ShareInfo } from "../../types/category.type";
+import {
+  createShareCode,
+  deleteShareAccess,
+  deleteShareCode,
+  updateShareAccess,
+  type ShareInfo,
+  type ShareResourceType,
+} from "../../services/share.service";
 import Section from "../section/Section";
 import Button from "../button/Button";
-import { FaCopy, FaPlus, FaTrash } from "react-icons/fa";
+import { FaCopy, FaTrash } from "react-icons/fa";
 import { FaKey } from "react-icons/fa6";
 
 type Props = {
-  type: "category" | "test";
+  type: ShareResourceType;
   id: string;
+  // A megosztás adatai a route loaderéből
+  initialInfo: ShareInfo;
 };
 
-const ShareSection: React.FC<Props> = ({ type, id }) => {
-  const [info, setInfo] = useState<ShareInfo | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const fetchInfo = async () => {
-    try {
-      const res = await ForgeAxios({ method: "GET", url: `/share/${type}/${id}` });
-      setInfo({ code: res.data.code ?? null, users: res.data.users ?? [] });
-    } catch (error) {
-      toast.error(getErrorMessage(error as Error));
-    } finally {
-      setLoading(false);
-    }
-  };
+// A műveletek a megosztás frissített adatait adják vissza: ezzel frissül a lista
+const ShareSection: React.FC<Props> = ({ type, id, initialInfo }) => {
+  const [info, setInfo] = useState<ShareInfo>(initialInfo);
 
   const generateCode = async () => {
     try {
-      const res = await ForgeAxios({ method: "POST", url: `/share/${type}/${id}/code` });
-      setInfo((prev) => ({ ...prev!, code: res.data.code }));
+      setInfo(await createShareCode(type, id));
       toast.success("Megosztási kód létrehozva!");
     } catch (error) {
-      toast.error(getErrorMessage(error as Error));
+      toast.error(getErrorMessage(error));
     }
   };
 
   const removeCode = async () => {
     try {
-      await ForgeAxios({ method: "DELETE", url: `/share/${type}/${id}/code` });
-      setInfo((prev) => ({ ...prev!, code: null }));
+      setInfo(await deleteShareCode(type, id));
       toast.success("Megosztási kód törölve!");
     } catch (error) {
-      toast.error(getErrorMessage(error as Error));
+      toast.error(getErrorMessage(error));
     }
   };
 
@@ -57,48 +52,20 @@ const ShareSection: React.FC<Props> = ({ type, id }) => {
 
   const toggleEdit = async (userId: string, currentCanEdit: boolean) => {
     try {
-      await ForgeAxios({
-        method: "PUT",
-        url: `/share/${type}/${id}/user/${userId}`,
-        data: { canEdit: !currentCanEdit },
-      });
-      setInfo((prev) =>
-        prev
-          ? {
-              ...prev,
-              users: prev.users.map((u) =>
-                u.userId === userId ? { ...u, canEdit: !currentCanEdit } : u,
-              ),
-            }
-          : prev,
-      );
+      setInfo(await updateShareAccess(type, id, userId, !currentCanEdit));
     } catch (error) {
-      toast.error(getErrorMessage(error as Error));
+      toast.error(getErrorMessage(error));
     }
   };
 
   const removeUser = async (userId: string) => {
     try {
-      await ForgeAxios({
-        method: "DELETE",
-        url: `/share/${type}/${id}/user/${userId}`,
-      });
-      setInfo((prev) =>
-        prev
-          ? { ...prev, users: prev.users.filter((u) => u.userId !== userId) }
-          : prev,
-      );
+      setInfo(await deleteShareAccess(type, id, userId));
       toast.success("Hozzáférés eltávolítva!");
     } catch (error) {
-      toast.error(getErrorMessage(error as Error));
+      toast.error(getErrorMessage(error));
     }
   };
-
-  useEffect(() => {
-    fetchInfo();
-  }, [id]);
-
-  if (loading) return null;
 
   return (
     <Section sectionTitle="Megosztás">

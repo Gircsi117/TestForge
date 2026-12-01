@@ -7,3 +7,5 @@ WORKDIR /app
 COPY pnpm-lock.yaml package.json ./
 
 RUN pnpm install --frozen-lockfile
+
+CMD ["pnpm", "dev"]

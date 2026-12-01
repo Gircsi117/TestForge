@@ -1,8 +1,9 @@
-import { useParams } from "react-router-dom";
+import { useLoaderData } from "react-router";
 import { toast } from "react-toastify";
 import { getErrorMessage } from "../../modules/error.module";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import ForgeAxios from "../../modules/axios.module";
+import { createHistory } from "../../services/history.service";
+import type { practiceLoader } from "./test.data";
 import Button from "../../components/button/Button";
 import { usePracticeStore } from "../../stores/practice.store";
 import {
@@ -21,6 +22,7 @@ import { AiOutlineFileDone } from "react-icons/ai";
 import { FaSave } from "react-icons/fa";
 import { MdTimer } from "react-icons/md";
 import { formatTime } from "../../modules/time.module";
+import { isSortAnswerCorrect } from "../../modules/sort.module";
 
 const isTaskCorrect = (
   task: Task,
@@ -38,8 +40,7 @@ const isTaskCorrect = (
       });
     }
     case TaskType.SORTING: {
-      const userAnswer = answer as SortOptions;
-      return userAnswer.every((item, position) => item.index === position);
+      return isSortAnswerCorrect(answer as SortOptions, task.options as SortOptions);
     }
     case TaskType.MATCHING: {
       const correct = task.options as MatchOptions;
@@ -70,7 +71,8 @@ const calculateScore = (
   }, 0);
 
 const PracticePage = () => {
-  const { id } = useParams();
+  const { test, tasks: practiceTasks } = useLoaderData<typeof practiceLoader>();
+  const id = test.id;
 
   const {
     tasks,
@@ -85,40 +87,24 @@ const PracticePage = () => {
   } = usePracticeStore();
 
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
-  const [testName, setTestName] = useState<string>("");
-  const [allowBack, setAllowBack] = useState<boolean>(true);
+  const testName = test.name;
+  const allowBack = test.allowBack;
   const [saved, setSaved] = useState(false);
   const startTimeRef = useRef<number>(Date.now());
   const hasTimer = timeLeft !== null;
 
-  const getTasks = async () => {
-    try {
-      const [practiceRes, testRes] = await Promise.all([
-        ForgeAxios({ method: "GET", url: `/test/${id}/practice` }),
-        ForgeAxios({ method: "GET", url: `/test/${id}` }),
-      ]);
-
-      setTasks(practiceRes.data.tasks || []);
-      setCurrentTask(practiceRes.data.tasks[0] || null);
-      setTestName(testRes.data.test?.name ?? "");
-      setAllowBack(testRes.data.test?.allowBack ?? true);
-      startTimeRef.current = Date.now();
-
-      const minutes: number = testRes.data.test?.time ?? 0;
-      if (minutes > 0) setTimeLeft(minutes * 60);
-    } catch (error) {
-      console.error(error);
-      toast.error(getErrorMessage(error as Error));
-    }
-  };
-
+  // A gyakorlás indítása a loader által betöltött (összekevert) feladatokkal
   useEffect(() => {
     reset();
-    getTasks();
+    setTasks(practiceTasks);
+    setCurrentTask(practiceTasks[0] ?? null);
+    startTimeRef.current = Date.now();
+    setTimeLeft(test.time > 0 ? test.time * 60 : null);
+
     return () => {
       reset();
     };
-  }, [id, reset]);
+  }, [practiceTasks, test.time, reset, setTasks, setCurrentTask]);
 
   useEffect(() => {
     if (!hasTimer || isDone) return;
@@ -160,21 +146,17 @@ const PracticePage = () => {
     if (score === null) return;
     const timeTaken = Math.floor((Date.now() - startTimeRef.current) / 1000);
     try {
-      await ForgeAxios({
-        method: "POST",
-        url: "/history",
-        data: {
-          testId: id,
-          testName,
-          score,
-          maxScore: gradableCount,
-          timeTaken,
-        },
+      await createHistory({
+        testId: id,
+        testName,
+        score,
+        maxScore: gradableCount,
+        timeTaken,
       });
       setSaved(true);
       toast.success("Eredmény elmentve!");
     } catch (error) {
-      toast.error(getErrorMessage(error as Error));
+      toast.error(getErrorMessage(error));
     }
   };
 

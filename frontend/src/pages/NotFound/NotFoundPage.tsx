@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { FaArrowLeft } from "react-icons/fa";
 
 const NotFoundPage = () => {

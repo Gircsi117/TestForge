@@ -1,7 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import ForgeAxios from "../../modules/axios.module";
-import type { Category } from "../../types/category.type";
+import React, { useRef, useState } from "react";
+import { useLoaderData, useNavigate } from "react-router";
 import Button from "../../components/button/Button";
 import { FaSave } from "react-icons/fa";
 import { FaShare, FaTrash } from "react-icons/fa6";
@@ -10,87 +8,62 @@ import { getErrorMessage } from "../../modules/error.module";
 import { toast } from "react-toastify";
 import Tasks from "../Task/Tasks";
 import Section from "../../components/section/Section";
-
+import {
+  createCategory,
+  deleteCategory,
+  updateCategory,
+} from "../../services/category.service";
+import type { categoryEditLoader } from "./category.data";
 
 type Props = {
   type: "new" | "edit";
 };
 
 const CategoryControllerPage: React.FC<Props> = ({ type }) => {
-  const { id } = useParams();
   const navigate = useNavigate();
+  // Új kategóriánál nincs loader (undefined)
+  const data = useLoaderData<typeof categoryEditLoader | undefined>();
 
-  const [category, setCategory] = useState<Category | null>(null);
+  const [category, setCategory] = useState(data?.category ?? null);
 
   const nameRef = useRef<HTMLInputElement>(null);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
 
-  const getCategory = async () => {
-    try {
-      const res = await ForgeAxios({ method: "GET", url: `/category/${id}` });
-      setCategory(res.data.category || null);
-    } catch (error) {
-      toast.error(getErrorMessage(error as Error));
-    }
-  };
+  const readValues = () => ({
+    name: nameRef.current?.value ?? "",
+    description: descriptionRef.current?.value ?? "",
+  });
 
   const addCategory = async () => {
-    const name = nameRef.current?.value;
-    const description = descriptionRef.current?.value;
     try {
-      const res = await ForgeAxios({
-        method: "POST",
-        url: "/category",
-        data: { name, description },
-      });
-      navigate(`/categories/edit/${res.data.category.id}`);
-      toast.success(res.data.message || "Kategória sikeresen létrehozva!");
+      const created = await createCategory(readValues());
+      toast.success("Kategória sikeresen létrehozva!");
+      navigate(`/categories/edit/${created.id}`);
     } catch (error) {
-      toast.error(getErrorMessage(error as Error));
+      toast.error(getErrorMessage(error));
     }
   };
 
-  const updateCategory = async () => {
-    const name = nameRef.current?.value;
-    const description = descriptionRef.current?.value;
-    try {
-      const res = await ForgeAxios({
-        method: "PUT",
-        url: `/category/${category?.id}`,
-        data: { name, description },
-      });
-      setCategory(res.data.category || null);
-      toast.success(res.data.message || "Kategória sikeresen frissítve!");
-    } catch (error) {
-      toast.error(getErrorMessage(error as Error));
-    }
-  };
-
-  const deleteCategory = async () => {
-    try {
-      const res = await ForgeAxios({
-        method: "DELETE",
-        url: `/category/${category?.id}`,
-      });
-      toast.success(res.data.message || "Kategória sikeresen törlve!");
-      navigate(-1);
-    } catch (error) {
-      toast.error(getErrorMessage(error as Error));
-    }
-  };
-
-  useEffect(() => {
-    if (type !== "edit") return;
-    getCategory();
-  }, []);
-
-  useEffect(() => {
+  const saveCategory = async () => {
     if (!category) return;
-    nameRef.current!.value = category.name;
-    descriptionRef.current!.value = category.description ?? "";
-  }, [category]);
+    try {
+      setCategory(await updateCategory(category.id, readValues()));
+      toast.success("Kategória sikeresen frissítve!");
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    }
+  };
 
-  if (type === "edit" && !category) return <main>Loading...</main>;
+  const removeCategory = async () => {
+    if (!category) return;
+    try {
+      await deleteCategory(category.id);
+      toast.success("Kategória sikeresen törölve!");
+      navigate("/categories");
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    }
+  };
 
   const isOwner = category ? category.isOwner : true;
   const canEdit = category ? category.canEdit : true;
@@ -111,14 +84,14 @@ const CategoryControllerPage: React.FC<Props> = ({ type }) => {
           </Button>
         )}
         {(type === "edit" || category) && canEdit && (
-          <Button icon={<FaSave />} onClick={updateCategory} style={{ width: "auto" }}>
+          <Button icon={<FaSave />} onClick={saveCategory} style={{ width: "auto" }}>
             Módosítás
           </Button>
         )}
         {(type === "edit" || category) && isOwner && (
           <Button
             icon={<FaTrash />}
-            onClick={deleteCategory}
+            onClick={removeCategory}
             style={{
               width: "auto",
               background: "linear-gradient(180deg,#b91c1c,#991b1b)",
@@ -132,10 +105,20 @@ const CategoryControllerPage: React.FC<Props> = ({ type }) => {
 
       <Section sectionTitle="Alapadatok">
         <InputHolder text="Kategória neve">
-          <input type="text" ref={nameRef} disabled={!canEdit} />
+          <input
+            type="text"
+            ref={nameRef}
+            defaultValue={category?.name ?? ""}
+            disabled={!canEdit}
+          />
         </InputHolder>
         <InputHolder text="Kategória leírása">
-          <textarea rows={5} ref={descriptionRef} disabled={!canEdit} />
+          <textarea
+            rows={5}
+            ref={descriptionRef}
+            defaultValue={category?.description ?? ""}
+            disabled={!canEdit}
+          />
         </InputHolder>
       </Section>
 
@@ -151,7 +134,9 @@ const CategoryControllerPage: React.FC<Props> = ({ type }) => {
         </div>
       )}
 
-      {category && <Tasks categoryId={category.id} canEdit={canEdit} />}
+      {category && data && (
+        <Tasks categoryId={category.id} tasks={data.tasks} canEdit={canEdit} />
+      )}
     </div>
   );
 };

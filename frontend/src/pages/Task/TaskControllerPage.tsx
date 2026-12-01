@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useRef, useState } from "react";
+import { useLoaderData, useNavigate, useParams } from "react-router";
 import { toast } from "react-toastify";
 import { getErrorMessage } from "../../modules/error.module";
-import ForgeAxios from "../../modules/axios.module";
-import { TaskType, type Task, type TaskOptions } from "../../types/task.type";
+import { createTask, deleteTask, updateTask } from "../../services/task.service";
+import { TaskType, type TaskOptions } from "../../types/task.type";
+import type { taskEditLoader } from "./task.data";
 import InputHolder from "../../components/input/InputHolder";
 import PickTask from "./TaskOptions/PickTask";
 import Button from "../../components/button/Button";
@@ -12,110 +13,60 @@ import SortTask from "./TaskOptions/SortTask";
 import MatchTask from "./TaskOptions/MatchTask";
 import EssayTask from "./TaskOptions/EssayTask";
 import Section from "../../components/section/Section";
+import Select, { type SelectOption } from "../../components/select/Select";
+import { TASK_TYPE_META } from "../../constants/taskTypeMeta";
+
+// A feladattípusok (a típus színével)
+const TASK_TYPE_OPTIONS: SelectOption<TaskType>[] = [
+  { value: TaskType.SINGLE_PICK, label: "Egyválasztós" },
+  { value: TaskType.MULTI_PICK, label: "Többválasztós" },
+  { value: TaskType.SORTING, label: "Rendezés" },
+  { value: TaskType.MATCHING, label: "Párosítás" },
+  { value: TaskType.ESSAY, label: "Esszé" },
+].map((option) => ({ ...option, color: TASK_TYPE_META[option.value].color }));
 
 const TaskControllerPage = () => {
   const { categoryId = "", taskId = "" } = useParams();
-  const [task, setTask] = useState<Task | null>(null);
-  const [type, setType] = useState<TaskType>(TaskType.SINGLE_PICK);
-  const [options, setOptions] = useState<TaskOptions>([]);
+  const navigate = useNavigate();
+  // Új feladatnál nincs loader (undefined)
+  const task = useLoaderData<typeof taskEditLoader | undefined>() ?? null;
+
+  const [type, setType] = useState<TaskType>(task?.type ?? TaskType.SINGLE_PICK);
+  const [options, setOptions] = useState<TaskOptions>(task?.options ?? []);
 
   const descriptionRef = useRef<HTMLTextAreaElement | null>(null);
 
-  const isEdit = useCallback(() => {
-    return !!taskId;
-  }, [taskId]);
+  const isEdit = () => !!taskId;
 
-  const getTask = useCallback(async () => {
+  const handleCreate = async () => {
     try {
-      const res = await ForgeAxios({
-        method: "GET",
-        url: `/task/${categoryId}/${taskId}`,
+      await createTask(categoryId, {
+        type,
+        description: descriptionRef.current?.value ?? "",
+        options,
       });
-
-      console.log(res.data.task);
-
-      setTask(res.data.task || null);
-      resetoptions(res.data.task.type);
-      setType(res.data.task.type);
-      setOptions(res.data.task.options);
+      toast.success("Feladat sikeresen létrehozva!");
     } catch (error) {
-      toast.error(getErrorMessage(error as Error));
-      console.error(error);
-    }
-  }, [taskId, categoryId]);
-
-  useEffect(() => {
-    if (!isEdit()) return;
-    getTask();
-  }, [categoryId, isEdit, getTask]);
-
-  useEffect(() => {
-    if (!task) return;
-
-    setType(task.type);
-    descriptionRef.current!.value = task.description;
-  }, [task]);
-
-  const createTask = async () => {
-    const description = descriptionRef.current?.value;
-
-    try {
-      const res = await ForgeAxios({
-        method: "POST",
-        url: `/task`,
-        data: {
-          categoryId,
-          type,
-          description,
-          options,
-        },
-      });
-
-      console.log(res.data);
-      if (res.data.success) {
-        toast.success("Feladat sikeresen létrehozva!");
-      }
-    } catch (error) {
-      toast.error(getErrorMessage(error as Error));
-      console.error(error);
+      toast.error(getErrorMessage(error));
     }
   };
 
-  const updateTask = async () => {
-    const description = descriptionRef.current?.value;
-
+  const handleUpdate = async () => {
     try {
-      const res = await ForgeAxios({
-        method: "PUT",
-        url: `/task/${taskId}`,
-        data: {
-          description,
-          options,
-        },
-      });
-
-      if (res.data.success) {
-        toast.success("Feladat sikeresen módosítva!");
-      }
+      await updateTask(taskId, { description: descriptionRef.current?.value ?? "", options });
+      toast.success("Feladat sikeresen módosítva!");
     } catch (error) {
-      toast.error(getErrorMessage(error as Error));
-      console.error(error);
+      toast.error(getErrorMessage(error));
     }
   };
 
-  const deleteTask = async () => {
+  const handleDelete = async () => {
     try {
-      const res = await ForgeAxios({
-        method: "DELETE",
-        url: `/task/${taskId}`,
-      });
-
-      if (res.data.success) {
-        toast.success("Feladat sikeresen törölve!");
-      }
+      await deleteTask(taskId);
+      toast.success("Feladat sikeresen törölve!");
+      navigate(`/categories/edit/${categoryId}`);
     } catch (error) {
-      toast.error(getErrorMessage(error as Error));
-      console.error(error);
+      toast.error(getErrorMessage(error));
     }
   };
 
@@ -142,8 +93,6 @@ const TaskControllerPage = () => {
     }
   };
 
-  if (taskId && !task) return <main>Loading...</main>;
-
   return (
     <main>
       {isEdit() ? (
@@ -161,19 +110,19 @@ const TaskControllerPage = () => {
         }}
       >
         {!isEdit() && (
-          <Button icon={<FaSave />} onClick={createTask}>
+          <Button icon={<FaSave />} onClick={handleCreate}>
             Létrehozás
           </Button>
         )}
         {isEdit() && (
           <>
-            <Button icon={<FaSave />} onClick={updateTask}>
+            <Button icon={<FaSave />} onClick={handleUpdate}>
               Módosítás
             </Button>
             <Button
               style={{ backgroundColor: "red" }}
               icon={<FaTrash />}
-              onClick={deleteTask}
+              onClick={handleDelete}
             >
               Törlés
             </Button>
@@ -184,25 +133,20 @@ const TaskControllerPage = () => {
       <Section>
         {!isEdit() && (
           <InputHolder text="Feladat típusa">
-            <select
+            <Select
               value={type}
-              onChange={(e) => {
-                const value = e.target.value as TaskType;
+              options={TASK_TYPE_OPTIONS}
+              aria-label="Feladat típusa"
+              onChange={(value) => {
                 setType(value);
                 resetoptions(value);
               }}
-            >
-              <option value={TaskType.SINGLE_PICK}>Egyválasztós</option>
-              <option value={TaskType.MULTI_PICK}>Többválasztós</option>
-              <option value={TaskType.SORTING}>Rendezés</option>
-              <option value={TaskType.MATCHING}>Párosítás</option>
-              <option value={TaskType.ESSAY}>Esszé</option>
-            </select>
+            />
           </InputHolder>
         )}
 
         <InputHolder text="Feladat leírása">
-          <textarea rows={5} ref={descriptionRef}></textarea>
+          <textarea rows={5} ref={descriptionRef} defaultValue={task?.description ?? ""}></textarea>
         </InputHolder>
       </Section>
 

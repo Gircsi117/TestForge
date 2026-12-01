@@ -1,7 +1,6 @@
 import { useRef } from "react";
-import ForgeAxios, { type MyAxiosError } from "../../modules/axios.module";
-import { useAuthStore } from "../../stores/auth.store";
-import { Link, Navigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import { login } from "../../services/auth.service";
 import { toast } from "react-toastify";
 import { getErrorMessage } from "../../modules/error.module";
 import { FaShieldHalved } from "react-icons/fa6";
@@ -9,7 +8,8 @@ import { MdEmail, MdLock } from "react-icons/md";
 import Button from "../../components/button/Button";
 
 const LoginPage = () => {
-  const { login, isAuth } = useAuthStore();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -24,19 +24,20 @@ const LoginPage = () => {
     }
 
     try {
-      const res = await ForgeAxios({ method: "POST", url: "/auth/login", data: { email, password } });
-      login(res.data.user);
+      await login(email, password);
+      // Ha egy védett oldalról érkezett, oda tér vissza (csak az oldalon belüli címre)
+      const redirect = searchParams.get("redirect");
+      navigate(redirect?.startsWith("/") && !redirect.startsWith("//") ? redirect : "/", {
+        replace: true,
+      });
     } catch (error) {
-      toast.error(getErrorMessage(error as Error));
-      console.log((error as MyAxiosError).response?.data.message);
+      toast.error(getErrorMessage(error));
     }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter") handleLogin();
   };
-
-  if (isAuth) return <Navigate to="/" />;
 
   return (
     <div className="auth-page">

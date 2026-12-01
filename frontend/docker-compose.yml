@@ -1,0 +1,17 @@
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: test-forge-frontend-dev
+    ports:
+      - "5173:5173"
+    volumes:
+      - .:/app
+      - /app/node_modules
+    environment:
+      TZ: Europe/Budapest
+      FORCE_COLOR: 1
+    # Az API-t a böngésző hívja (VITE_API_URL, alapból http://localhost:3000), ezért nem kell közös hálózat:
+    # az API a saját mappájából indul (api/docker-compose.yml)
+    command: sh -c "pnpm dev"

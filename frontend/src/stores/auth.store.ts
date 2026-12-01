@@ -1,18 +1,17 @@
 import { create } from "zustand";
+
 import type { User } from "../types/user.type";
 
-interface AuthState {
-  isAuth: boolean | null;
+type AuthState = {
   user: User | null;
-  login: (user: User) => void;
-  logout: () => void;
-  updateUser: (user: User) => void;
-}
+  isAuth: boolean;
+  setUser: (user: User | null) => void;
+  clearUser: () => void;
+};
 
-export const useAuthStore = create<AuthState>((set) => ({
-  isAuth: null,
+export const useAuthStore = create<AuthState>()((set) => ({
   user: null,
-  login: (user: User) => set({ isAuth: true, user }),
-  logout: () => set({ isAuth: false, user: null }),
-  updateUser: (user: User) => set({ user }),
+  isAuth: false,
+  setUser: (user) => set({ user, isAuth: user !== null }),
+  clearUser: () => set({ user: null, isAuth: false }),
 }));

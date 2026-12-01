@@ -1,9 +1,4 @@
-import { toast } from "react-toastify";
-import { getErrorMessage } from "../../modules/error.module";
-import ForgeAxios from "../../modules/axios.module";
-import { useEffect, useState } from "react";
-import type { Test } from "../../types/test.type";
-import { Link } from "react-router-dom";
+import { Link, useLoaderData, useRevalidator } from "react-router";
 import Button from "../../components/button/Button";
 import { FaClock, FaListUl, FaPen, FaPlus } from "react-icons/fa";
 import { FaGear, FaTag, FaArrowLeft } from "react-icons/fa6";
@@ -11,23 +6,11 @@ import { formatTestDuration } from "../../modules/time.module";
 import Label from "../../components/label/Label";
 import AcceptShareModal from "../../components/share/AcceptShareModal";
 import { FaLock } from "react-icons/fa";
+import type { testsLoader } from "./test.data";
 
 const TestPage = () => {
-  const [tests, setTests] = useState<Test[]>([]);
-
-  const getTests = async () => {
-    try {
-      const res = await ForgeAxios({ method: "GET", url: "/test" });
-      setTests(res.data.tests || []);
-    } catch (error) {
-      console.error(error);
-      toast.error(getErrorMessage(error as Error));
-    }
-  };
-
-  useEffect(() => {
-    getTests();
-  }, []);
+  const tests = useLoaderData<typeof testsLoader>();
+  const { revalidate } = useRevalidator();
 
   return (
     <div className="page">
@@ -43,7 +26,7 @@ const TestPage = () => {
         <Link to="/tests/new" style={{ display: "inline-block" }}>
           <Button icon={<FaPlus />}>Új Teszt</Button>
         </Link>
-        <AcceptShareModal onAccepted={getTests} />
+        <AcceptShareModal onAccepted={revalidate} />
       </div>
 
       <div className="card-grid">

@@ -7,7 +7,7 @@ import {
   type SortOptions,
   type Task,
 } from "../../types/task.type";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import Button from "../../components/button/Button";
 import { FaPencilAlt } from "react-icons/fa";
 import { TASK_TYPE_META } from "../../constants/taskTypeMeta";

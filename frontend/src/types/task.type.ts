@@ -1,7 +1,7 @@
 export type Task = {
   id: string;
-  createdAt: Date;
-  updatedAt: Date;
+  createdAt: string;
+  updatedAt: string;
   categoryId: string;
   description: string;
   createdBy: string;

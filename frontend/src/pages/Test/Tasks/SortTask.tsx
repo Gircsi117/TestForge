@@ -1,68 +1,80 @@
 import { useCallback, useEffect } from "react";
+import { MdDragIndicator } from "react-icons/md";
+
+import { useSortable } from "../../../hooks/useSortable";
+import { randomSort } from "../../../modules/random.module";
+import { isSortItemCorrect } from "../../../modules/sort.module";
 import { usePracticeStore } from "../../../stores/practice.store";
 import type { SortOptions } from "../../../types/task.type";
-import Button from "../../../components/button/Button";
-import { BiSolidDownvote, BiSolidUpvote } from "react-icons/bi";
-import { randomSort } from "../../../modules/random.module";
 
 const SortTask = () => {
   const { currentTask, answers, setAnswer, isDone } = usePracticeStore();
+  const taskId = currentTask?.id || "";
 
   useEffect(() => {
-    const answer = answers.get(currentTask?.id || "") as SortOptions;
+    const answer = answers.get(taskId) as SortOptions;
     if (answer) return;
 
-    const options = structuredClone(
-      currentTask?.options as unknown as SortOptions,
-    );
-    const initial = randomSort(options);
-    setAnswer(currentTask?.id || "", initial);
+    const options = structuredClone(currentTask?.options as unknown as SortOptions);
+    setAnswer(taskId, randomSort(options));
   }, []);
 
-  const getOptions = useCallback(() => {
-    const options = answers.get(currentTask?.id || "") as SortOptions;
-    return options || [];
-  }, [answers]);
+  const items = (answers.get(taskId) as SortOptions | undefined) ?? [];
+
+  const handleChange = useCallback(
+    (next: SortOptions) => setAnswer(taskId, next),
+    [setAnswer, taskId],
+  );
+
+  const { draggingKey, itemProps } = useSortable({
+    items,
+    getKey: (option) => option.index,
+    onChange: handleChange,
+    disabled: isDone,
+  });
 
   return (
     <div>
-      <p style={{ marginBottom: "20px" }}>{currentTask?.description}</p>
+      <p style={{ marginBottom: "8px" }}>{currentTask?.description}</p>
+      {!isDone && (
+        <p className="sort-hint">
+          Húzd az elemeket a helyes sorrendbe (vagy jelöld ki, és mozgasd a fel/le nyilakkal).
+        </p>
+      )}
 
-      {getOptions().map((option, index) => (
-        <div
-          key={option.index}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "10px",
-            marginBottom: "10px",
-          }}
-        >
-          <Button
-            icon={<BiSolidUpvote />}
-            disabled={index === 0 || isDone}
-            onClick={() => {
-              const options = getOptions();
-              const temp = options[index - 1];
-              options[index - 1] = options[index];
-              options[index] = temp;
-              setAnswer(currentTask?.id || "", options);
-            }}
-          />
-          <Button
-            icon={<BiSolidDownvote />}
-            disabled={index === getOptions().length - 1 || isDone}
-            onClick={() => {
-              const options = getOptions();
-              const temp = options[index + 1];
-              options[index + 1] = options[index];
-              options[index] = temp;
-              setAnswer(currentTask?.id || "", options);
-            }}
-          />
-          <p>{option.text}</p>
-        </div>
-      ))}
+      <ol className="sort-list" aria-label="Rendezendő elemek">
+        {items.map((option, index) => {
+          // Kiértékelés után: a helyén van-e az elem
+          const state = isDone
+            ? isSortItemCorrect(items, currentTask?.options as SortOptions, index)
+              ? "correct"
+              : "wrong"
+            : "";
+
+          return (
+            <li
+              key={option.index}
+              {...itemProps(option, index)}
+              className={[
+                "sort-item",
+                draggingKey === option.index && "dragging",
+                isDone && "disabled",
+                state,
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              aria-roledescription="húzható elem"
+              aria-label={`${index + 1}. ${option.text}`}
+            >
+              <span className="sort-item-handle" data-sort-handle aria-hidden="true">
+                <MdDragIndicator />
+              </span>
+              <span className="sort-item-index">{index + 1}.</span>
+              <span className="sort-item-text">{option.text}</span>
+            </li>
+          );
+        })}
+      </ol>
 
       {isDone && (
         <div style={{ marginTop: "20px" }}>

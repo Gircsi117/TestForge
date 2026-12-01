@@ -275,8 +275,7 @@ main {
 //* Input
 //*------------------------------------------------------------------------------------------------------------------
 input,
-textarea,
-select {
+textarea {
   padding: var(--input-padding);
   border: 1px solid var(--border-color);
   border-radius: 4px;
@@ -300,14 +299,6 @@ select {
       margin: 0;
     }
   }
-}
-
-select {
-  padding: 0 var(--input-padding);
-}
-
-option {
-  font-size: 16px;
 }
 
 textarea {
@@ -1060,5 +1051,466 @@ textarea {
 
   .btn {
     width: auto;
+  }
+}
+
+// Húzással rendezhető lista (gyakorlás: rendezés feladat)
+.sort-hint {
+  font-size: 13px;
+  color: #64748b;
+  margin-bottom: 14px;
+}
+
+.sort-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sort-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--border-radius);
+  border: 1px solid var(--border-color);
+  background-color: var(--input-color);
+  cursor: grab;
+  user-select: none;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+
+  &:hover {
+    border-color: rgba(52, 211, 153, 0.4);
+  }
+
+  &:focus-visible {
+    outline: none;
+    border-color: rgba(52, 211, 153, 0.6);
+    box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.25);
+  }
+
+  &.dragging {
+    cursor: grabbing;
+    position: relative;
+    z-index: 1;
+    border-color: rgba(52, 211, 153, 0.5);
+    background-color: rgba(38, 95, 24, 0.22);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+    transform: scale(1.01);
+  }
+
+  &.disabled {
+    cursor: default;
+
+    &:hover {
+      border-color: var(--border-color);
+    }
+  }
+
+  // Kiértékelés után: jó / rossz helyen van-e
+  &.correct,
+  &.correct:hover {
+    border-color: rgba(52, 211, 153, 0.45);
+    background-color: rgba(52, 211, 153, 0.08);
+  }
+
+  &.wrong,
+  &.wrong:hover {
+    border-color: rgba(248, 113, 113, 0.45);
+    background-color: rgba(248, 113, 113, 0.08);
+  }
+}
+
+.sort-item-handle {
+  display: flex;
+  align-items: center;
+  font-size: 20px;
+  color: #475569;
+  // Érintésnél a fogantyúval húzható (a lista többi része görgethető marad)
+  touch-action: none;
+
+  .sort-item:hover &,
+  .sort-item.dragging & {
+    color: #34d399;
+  }
+
+  .sort-item.disabled & {
+    visibility: hidden;
+  }
+}
+
+.sort-item-index {
+  font-size: 12px;
+  font-weight: 700;
+  color: #fb923c;
+  min-width: 22px;
+}
+
+.sort-item-text {
+  font-size: 15px;
+}
+
+// Párosítás (gyakorlás): elemek húzása csoportokba
+.match-pool,
+.match-group {
+  border-radius: var(--border-radius);
+  border: 1px dashed var(--border-color);
+  background-color: rgba(255, 255, 255, 0.02);
+  padding: 12px 14px;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+
+  // Kiválasztott elem esetén ide kattintva kerül át
+  &.targetable {
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      outline: none;
+      border-color: rgba(52, 211, 153, 0.5);
+      background-color: rgba(38, 95, 24, 0.12);
+    }
+  }
+
+  // Húzás közben a mutató alatti zóna
+  &.over {
+    border-style: solid;
+    border-color: rgba(52, 211, 153, 0.6);
+    background-color: rgba(38, 95, 24, 0.18);
+    box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.15);
+  }
+}
+
+.match-pool {
+  margin-bottom: var(--content-padding);
+}
+
+.match-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--content-padding);
+}
+
+.match-group {
+  --group-color: #34d399;
+  border-style: solid;
+  border-top: 3px solid var(--group-color);
+  background-color: var(--input-color);
+  min-height: 110px;
+
+  &.targetable:hover,
+  &.targetable:focus-visible,
+  &.over {
+    border-top-color: var(--group-color);
+  }
+
+  &.solution {
+    min-height: 0;
+  }
+}
+
+.match-zone-title {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  margin-bottom: 10px;
+}
+
+.match-group-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.match-group-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--group-color);
+  flex-shrink: 0;
+}
+
+.match-group-name {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+  color: #f1f5f9;
+}
+
+.match-group-count {
+  font-size: 12px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #94a3b8;
+}
+
+.match-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.match-empty {
+  font-size: 13px;
+  color: #475569;
+  padding: 6px 0;
+}
+
+.match-chip {
+  --chip-color: #94a3b8;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background-color: rgba(255, 255, 255, 0.05);
+  color: var(--font-color);
+  font: inherit;
+  font-size: 14px;
+  cursor: grab;
+  user-select: none;
+  // Érintésnél a húzás ne görgesse az oldalt
+  touch-action: none;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease;
+
+  &:hover:not(:disabled) {
+    border-color: rgba(52, 211, 153, 0.45);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.35);
+  }
+
+  // A csoportba sorolt elem a csoport színét kapja
+  &.assigned {
+    border-color: color-mix(in srgb, var(--chip-color) 45%, transparent);
+    background-color: color-mix(in srgb, var(--chip-color) 12%, transparent);
+  }
+
+  &.selected {
+    border-color: #34d399;
+    background-color: rgba(38, 95, 24, 0.35);
+    box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.25);
+  }
+
+  &.dragging {
+    opacity: 0.35;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+
+  // Kiértékelés után
+  &.correct {
+    border-color: rgba(52, 211, 153, 0.55);
+    background-color: rgba(52, 211, 153, 0.12);
+  }
+
+  &.wrong {
+    border-color: rgba(248, 113, 113, 0.55);
+    background-color: rgba(248, 113, 113, 0.12);
+  }
+
+  // A húzott elem szellemképe: követi a mutatót, és nem takarja el a célzónát
+  &.ghost {
+    position: fixed;
+    z-index: 2000;
+    pointer-events: none;
+    transform: translate(-50%, -50%) scale(1.05);
+    border-color: rgba(52, 211, 153, 0.6);
+    background-color: #2f3a2c;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+    cursor: grabbing;
+  }
+}
+
+.match-chip-icon {
+  font-size: 11px;
+
+  .match-chip.correct & {
+    color: #34d399;
+  }
+
+  .match-chip.wrong & {
+    color: #f87171;
+  }
+}
+
+//*------------------------------------------------------------------------------------------------------------------
+//* Select (saját legördülő lista)
+//*------------------------------------------------------------------------------------------------------------------
+.select-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: var(--input-height);
+  padding: 0 var(--input-padding) 0 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius);
+  background-color: var(--input-color);
+  color: var(--font-color);
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:hover:not(:disabled) {
+    border-color: rgba(52, 211, 153, 0.4);
+  }
+
+  &:focus-visible,
+  &.open {
+    outline: none;
+    border-color: rgba(52, 211, 153, 0.6);
+    box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.15);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.select-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &.placeholder {
+    color: #64748b;
+  }
+}
+
+.select-chevron {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: #64748b;
+  transition:
+    transform 0.2s ease,
+    color 0.15s ease;
+
+  .select-trigger.open & {
+    transform: rotate(180deg);
+    color: #34d399;
+  }
+}
+
+.select-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.select-list {
+  position: fixed;
+  z-index: 3000;
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius);
+  background-color: var(--input-color);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+  animation: select-list-in 0.12s ease-out;
+}
+
+@keyframes select-list-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.select-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--border-radius);
+  font-size: 15px;
+  color: #cbd5e1;
+  cursor: pointer;
+  user-select: none;
+
+  &.active {
+    background-color: rgba(255, 255, 255, 0.06);
+    color: var(--font-color);
+  }
+
+  &.selected {
+    background-color: rgba(38, 95, 24, 0.3);
+    color: #f1f5f9;
+  }
+
+  &.selected.active {
+    background-color: rgba(38, 95, 24, 0.45);
+  }
+
+  &.placeholder {
+    color: #64748b;
+  }
+}
+
+.select-option-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select-check {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #34d399;
+}
+
+// Rendezés: szerkesztő változat (a sorban szövegmező és törlés gomb is van, csak a fogantyúval húzható)
+.sort-list.editor {
+  margin-top: 10px;
+}
+
+.sort-item.handle-only {
+  padding: 6px 8px;
+  cursor: default;
+
+  .sort-item-handle {
+    cursor: grab;
+    padding: 4px 0;
+  }
+
+  &.dragging .sort-item-handle {
+    cursor: grabbing;
+  }
+
+  input {
+    flex: 1;
   }
 }

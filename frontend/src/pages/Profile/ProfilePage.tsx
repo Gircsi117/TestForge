@@ -1,16 +1,15 @@
 import { useRef } from "react";
 import { toast } from "react-toastify";
-import ForgeAxios from "../../modules/axios.module";
 import { useAuthStore } from "../../stores/auth.store";
+import { updateProfile } from "../../services/auth.service";
 import { getErrorMessage } from "../../modules/error.module";
 import Button from "../../components/button/Button";
 import InputHolder from "../../components/input/InputHolder";
 import { FaSave } from "react-icons/fa";
-import type { User } from "../../types/user.type";
 import Section from "../../components/section/Section";
 
 const ProfilePage = () => {
-  const { user, updateUser } = useAuthStore();
+  const user = useAuthStore((s) => s.user);
 
   const nameRef = useRef<HTMLInputElement>(null);
   const currentPasswordRef = useRef<HTMLInputElement>(null);
@@ -25,15 +24,10 @@ const ProfilePage = () => {
     }
 
     try {
-      const res = await ForgeAxios({
-        method: "PUT",
-        url: "/auth/profile",
-        data: { name },
-      });
-      updateUser(res.data.user as User);
+      await updateProfile({ name });
       toast.success("Név sikeresen módosítva!");
     } catch (error) {
-      toast.error(getErrorMessage(error as Error));
+      toast.error(getErrorMessage(error));
     }
   };
 
@@ -53,18 +47,13 @@ const ProfilePage = () => {
     }
 
     try {
-      const res = await ForgeAxios({
-        method: "PUT",
-        url: "/auth/profile",
-        data: { currentPassword, newPassword },
-      });
-      updateUser(res.data.user as User);
+      await updateProfile({ currentPassword, newPassword });
       currentPasswordRef.current!.value = "";
       newPasswordRef.current!.value = "";
       confirmPasswordRef.current!.value = "";
       toast.success("Jelszó sikeresen módosítva!");
     } catch (error) {
-      toast.error(getErrorMessage(error as Error));
+      toast.error(getErrorMessage(error));
     }
   };
 

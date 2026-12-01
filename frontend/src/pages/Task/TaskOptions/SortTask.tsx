@@ -1,8 +1,11 @@
-import React from "react";
-import type { SortOptions, TaskOptions, TaskType } from "../../../types/task.type";
+import React, { useRef, useState } from "react";
+import { FaPlus, FaTrash } from "react-icons/fa";
+import { MdDragIndicator } from "react-icons/md";
+
 import Button from "../../../components/button/Button";
 import InfoBox from "../../../components/info/InfoBox";
-import { FaArrowDown, FaArrowUp, FaPlus, FaTrash } from "react-icons/fa";
+import { useSortable } from "../../../hooks/useSortable";
+import type { SortOptions, TaskOptions, TaskType } from "../../../types/task.type";
 
 type Props = {
   type: TaskType;
@@ -10,79 +13,87 @@ type Props = {
   setOptions: React.Dispatch<React.SetStateAction<TaskOptions>>;
 };
 
+type SortItem = SortOptions[number];
+type Row = { id: number; item: SortItem };
+
+// A helyes sorrend a tömb sorrendje; az index a helyes pozíció (0-tól), mentéskor mindig újraszámoljuk
+const withIndexes = (items: SortItem[]): SortOptions =>
+  items.map((item, index) => ({ ...item, index }));
+
 const SortTask: React.FC<Props> = ({ options, setOptions }) => {
   const items = ((options || []) as SortOptions).slice().sort((a, b) => a.index - b.index);
 
-  const addItem = () => {
-    setOptions((p) => {
-      const prev = (p || []) as SortOptions;
-      return [...prev, { text: "", index: prev.length + 1 }];
-    });
+  // Stabil sorazonosítók (a React key-hez): húzáskor a szövegmezők nem keverednek össze
+  const nextId = useRef(0);
+  const [ids, setIds] = useState<number[]>(() => items.map(() => nextId.current++));
+  // Ha kívülről változik az elemek száma (pl. típusváltás), új azonosítók
+  const rowIds =
+    ids.length === items.length ? ids : items.map(() => nextId.current++);
+  if (rowIds !== ids) setIds(rowIds);
+
+  const rows: Row[] = items.map((item, i) => ({ id: rowIds[i], item }));
+
+  const update = (next: Row[]) => {
+    setIds(next.map((row) => row.id));
+    setOptions(withIndexes(next.map((row) => row.item)));
   };
 
-  const updateText = (index: number, text: string) => {
-    setOptions((p) => {
-      const prev = (p as SortOptions).slice().sort((a, b) => a.index - b.index);
-      prev[index] = { ...prev[index], text };
-      return prev;
-    });
-  };
+  const { draggingKey, itemProps } = useSortable({
+    items: rows,
+    getKey: (row) => row.id,
+    onChange: update,
+    handleOnly: true,
+  });
 
-  const moveUp = (i: number) => {
-    if (i === 0) return;
-    setOptions((p) => {
-      const prev = (p as SortOptions).slice().sort((a, b) => a.index - b.index);
-      const tmp = prev[i].index;
-      prev[i] = { ...prev[i], index: prev[i - 1].index };
-      prev[i - 1] = { ...prev[i - 1], index: tmp };
-      return prev;
-    });
-  };
+  const addItem = () => update([...rows, { id: nextId.current++, item: { text: "", index: 0 } }]);
 
-  const moveDown = (i: number) => {
-    if (i === items.length - 1) return;
-    setOptions((p) => {
-      const prev = (p as SortOptions).slice().sort((a, b) => a.index - b.index);
-      const tmp = prev[i].index;
-      prev[i] = { ...prev[i], index: prev[i + 1].index };
-      prev[i + 1] = { ...prev[i + 1], index: tmp };
-      return prev;
-    });
-  };
+  const updateText = (index: number, text: string) =>
+    update(rows.map((row, i) => (i === index ? { ...row, item: { ...row.item, text } } : row)));
 
-  const removeItem = (i: number) => {
-    setOptions((p) => {
-      const prev = (p as SortOptions).slice().sort((a, b) => a.index - b.index);
-      prev.splice(i, 1);
-      return prev.map((item, idx) => ({ ...item, index: idx + 1 }));
-    });
-  };
+  const removeItem = (index: number) => update(rows.filter((_, i) => i !== index));
 
   return (
     <div>
       <InfoBox>
-        Add meg az elemeket a helyes sorrendben. A nyilakkal módosíthatod a sorrendet – a tanuló véletlenszerű sorrendben fogja látni őket, és a helyes sorrendbe kell rendeznie.
+        Add meg az elemeket a helyes sorrendben. A sorrendet a bal oldali fogantyúval húzva
+        módosíthatod – a tanuló véletlenszerű sorrendben fogja látni őket, és a helyes sorrendbe
+        kell rendeznie.
       </InfoBox>
       <Button icon={<FaPlus />} onClick={addItem}>
         Új elem
       </Button>
-      {items.map((item, i) => (
-        <div key={i} style={{ display: "flex", gap: "10px", marginTop: "10px", alignItems: "center" }}>
-          <span style={{ minWidth: "24px", textAlign: "center", fontWeight: "bold", color: "#aaa" }}>
-            {i + 1}.
-          </span>
-          <Button icon={<FaArrowUp />} onClick={() => moveUp(i)} disabled={i === 0} />
-          <Button icon={<FaArrowDown />} onClick={() => moveDown(i)} disabled={i === items.length - 1} />
-          <input
-            type="text"
-            value={item.text}
-            placeholder="Elem szövege..."
-            style={{ width: "100%" }}
-            onChange={(e) => updateText(i, e.target.value)}
-          />
-          <Button icon={<FaTrash />} style={{ backgroundColor: "darkred" }} onClick={() => removeItem(i)} />
-        </div>
-      ))}
+
+      <ol className="sort-list editor" aria-label="Elemek a helyes sorrendben">
+        {rows.map((row, i) => (
+          <li
+            key={row.id}
+            {...itemProps(row, i)}
+            className={["sort-item", "handle-only", draggingKey === row.id && "dragging"]
+              .filter(Boolean)
+              .join(" ")}
+            aria-roledescription="húzható elem"
+            aria-label={`${i + 1}. ${row.item.text || "üres elem"}`}
+          >
+            <span className="sort-item-handle" data-sort-handle title="Húzd a sorrend módosításához">
+              <MdDragIndicator />
+            </span>
+            <span className="sort-item-index">{i + 1}.</span>
+            <input
+              type="text"
+              value={row.item.text}
+              placeholder="Elem szövege..."
+              aria-label={`${i + 1}. elem szövege`}
+              onChange={(e) => updateText(i, e.target.value)}
+            />
+            <Button
+              icon={<FaTrash />}
+              style={{ backgroundColor: "darkred" }}
+              aria-label={`${i + 1}. elem törlése`}
+              onClick={() => removeItem(i)}
+            />
+          </li>
+        ))}
+      </ol>
     </div>
   );
 };

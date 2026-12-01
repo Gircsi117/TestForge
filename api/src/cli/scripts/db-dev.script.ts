@@ -1,23 +1,29 @@
+import "../../modules/log.module";
+
+import * as dotenv from "dotenv";
+
+dotenv.config({ quiet: true });
+
 import { sql } from "drizzle-orm";
-import db from "../database/db";
-import Server from "../modules/server.module";
-import { TestTable } from "../database/models/test.model";
+import db from "../../database/db";
+import Server from "../../modules/server.module";
+import { TestTable } from "../../database/models/test.model";
 import {
   MatchOptions,
   PickOptions,
   SortOptions,
   TaskTable,
   TaskType,
-} from "../database/models/task.model";
-import { CategoryTable } from "../database/models/category.model";
-import { UserTable } from "../database/models/user.model";
-import { HistoryTable } from "../database/models/history.model";
-import { CategoryAccessTable } from "../database/models/category-access.model";
-import { TestAccessTable } from "../database/models/test-access.model";
+} from "../../database/models/task.model";
+import { CategoryTable } from "../../database/models/category.model";
+import { UserTable } from "../../database/models/user.model";
+import { HistoryTable } from "../../database/models/history.model";
+import { CategoryAccessTable } from "../../database/models/category-access.model";
+import { TestAccessTable } from "../../database/models/test-access.model";
 
 async function main() {
   try {
-    await Server.init();
+    await Server.initPlugins(["env", "bcrypt"]);
 
     await db.execute(sql`SET session_replication_role = 'replica'`);
 
@@ -243,6 +249,10 @@ async function main() {
     console.success("Base database set.");
   } catch (error) {
     console.error("Error setting base database:", error);
+    process.exitCode = 1;
+  } finally {
+    await Server.app.close();
+    await db.$client.end();
   }
 }
 

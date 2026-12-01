@@ -1,14 +1,14 @@
 import { useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router";
 import { toast } from "react-toastify";
-import type { MyAxiosError } from "../../modules/axios.module";
 import { getErrorMessage } from "../../modules/error.module";
-import ForgeAxios from "../../modules/axios.module";
+import { register } from "../../services/auth.service";
 import { FaShieldHalved } from "react-icons/fa6";
 import { MdEmail, MdLock, MdPerson } from "react-icons/md";
 import Button from "../../components/button/Button";
 
 const RegisterPage = () => {
+  const navigate = useNavigate();
   const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -24,11 +24,11 @@ const RegisterPage = () => {
     }
 
     try {
-      const res = await ForgeAxios({ method: "POST", url: "/auth/register", data: { name, email, password } });
-      toast.success(res.data.message || "Sikeres regisztráció! Most már bejelentkezhetsz.");
+      const message = await register({ name, email, password });
+      toast.success(message || "Sikeres regisztráció! Most már bejelentkezhetsz.");
+      navigate("/auth/login");
     } catch (error) {
-      toast.error(getErrorMessage(error as Error));
-      console.log((error as MyAxiosError).response?.data.message);
+      toast.error(getErrorMessage(error));
     }
   };
 

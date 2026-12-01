@@ -1,0 +1,349 @@
+"""A teszt kategóriájának alapadatai"""
+type TestCategory {
+  id: UUID!
+  name: String!
+}
+
+"""
+Egy kategória feladataiból összeállított teszt. A felhasználó a saját és a vele megosztott teszteket látja.
+"""
+type Test {
+  id: UUID!
+  name: String!
+
+  """A gyakorláskor kapott feladatok száma (0: a kategória összes feladata)"""
+  questionCount: Int!
+
+  """Időkorlát (0: nincs)"""
+  time: Int!
+
+  """Visszaléphet-e a korábbi feladatokra"""
+  allowBack: Boolean!
+
+  """Megosztási kód: csak a tulajdonos látja"""
+  shareCode: String
+  categoryId: UUID!
+  category: TestCategory!
+  createdBy: UUID!
+  creator: PublicUser!
+  isOwner: Boolean!
+  canEdit: Boolean!
+
+  """A teszthez rögzített feladatok"""
+  tasks: [Task!]!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+input TestCreateInput {
+  categoryId: UUID!
+  name: String!
+  questionCount: Int
+  time: Int
+  allowBack: Boolean
+
+  """A rögzített feladatok (csak a kategória feladatai kerülnek be)"""
+  taskIds: [UUID!]
+}
+
+input TestUpdateInput {
+  name: String
+  questionCount: Int
+  time: Int
+  allowBack: Boolean
+
+  """Megadása esetén a rögzített feladatok lecserélődnek"""
+  taskIds: [UUID!]
+}
+
+type TestQuery {
+  all(ownership: Ownership = ALL, limit: Int, offset: Int): TestList!
+  one(id: UUID!): Test!
+
+  """
+  A gyakorlás feladatai: a rögzített feladatok kiegészítve a kategória véletlen feladataival, összekeverve
+  """
+  practice(id: UUID!): [Task!]!
+}
+
+type TestMutation {
+  create(input: TestCreateInput!): Test!
+  update(id: UUID!, input: TestUpdateInput!): Test!
+
+  """Csak a tulajdonos törölheti"""
+  delete(id: UUID!): Test!
+}
+
+type Query {
+  test: TestQuery
+  task: TaskQuery
+  share: ShareQuery
+  history: HistoryQuery
+  health: HealthQuery
+  category: CategoryQuery
+}
+
+type Mutation {
+  test: TestMutation
+  task: TaskMutation
+  share: ShareMutation
+  history: HistoryMutation
+  category: CategoryMutation
+}
+
+enum TaskType {
+  SINGLE_PICK
+  MULTI_PICK
+  SORTING
+  MATCHING
+  ESSAY
+}
+
+"""
+Egy feladat. Az options szerkezete a típustól függ:
+SINGLE_PICK / MULTI_PICK: [{ text, isCorrect }], SORTING: [{ text, index }],
+MATCHING: { groups: [String], items: [{ text, group }] }, ESSAY: { content }
+"""
+type Task {
+  id: UUID!
+  type: TaskType!
+  description: String!
+  categoryId: UUID!
+  options: JSON
+  createdBy: UUID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+input TaskCreateInput {
+  categoryId: UUID!
+  type: TaskType!
+  description: String!
+  options: JSON
+}
+
+input TaskUpdateInput {
+  type: TaskType
+  description: String
+  options: JSON
+}
+
+type TaskQuery {
+  """Egy kategória feladatai"""
+  all(categoryId: UUID!, limit: Int, offset: Int): TaskList!
+  one(id: UUID!): Task!
+}
+
+type TaskMutation {
+  create(input: TaskCreateInput!): Task!
+  update(id: UUID!, input: TaskUpdateInput!): Task!
+  delete(id: UUID!): Task!
+}
+
+enum ShareType {
+  CATEGORY
+  TEST
+}
+
+"""Egy felhasználó, akivel a kategória / teszt meg van osztva"""
+type SharedUser {
+  userId: UUID!
+  name: String!
+  canEdit: Boolean!
+}
+
+"""
+Egy kategória / teszt megosztásának adatai (csak a tulajdonos láthatja)
+"""
+type ShareInfo {
+  code: String
+  users: [SharedUser!]!
+}
+
+"""A beváltott megosztási kód eredménye"""
+type ShareAcceptResult {
+  message: String!
+  type: ShareType!
+  id: UUID!
+}
+
+type ShareQuery {
+  category(id: UUID!): ShareInfo!
+  test(id: UUID!): ShareInfo!
+}
+
+type ShareMutation {
+  """Megosztási kód beváltása (kategóriához vagy teszthez ad hozzáférést)"""
+  accept(code: String!): ShareAcceptResult!
+
+  """Új megosztási kód a kategóriához (a régi érvénytelenné válik)"""
+  createCategoryCode(id: UUID!): ShareInfo!
+  deleteCategoryCode(id: UUID!): ShareInfo!
+  updateCategoryAccess(id: UUID!, userId: UUID!, canEdit: Boolean!): ShareInfo!
+  deleteCategoryAccess(id: UUID!, userId: UUID!): ShareInfo!
+
+  """Új megosztási kód a teszthez (a régi érvénytelenné válik)"""
+  createTestCode(id: UUID!): ShareInfo!
+  deleteTestCode(id: UUID!): ShareInfo!
+  updateTestAccess(id: UUID!, userId: UUID!, canEdit: Boolean!): ShareInfo!
+  deleteTestAccess(id: UUID!, userId: UUID!): ShareInfo!
+}
+
+"""Egy kitöltött teszt eredménye"""
+type History {
+  id: UUID!
+  userId: UUID!
+
+  """A teszt azonosítója (null, ha a tesztet azóta törölték)"""
+  testId: UUID
+
+  """A teszt (null, ha törölték, vagy a felhasználó már nem fér hozzá)"""
+  test: Test
+  testName: String!
+  score: Int!
+  maxScore: Int!
+
+  """A kitöltés ideje másodpercben"""
+  timeTaken: Int!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+input HistoryCreateInput {
+  testId: UUID
+  testName: String!
+  score: Int!
+  maxScore: Int!
+  timeTaken: Int!
+}
+
+type HistoryQuery {
+  """A bejelentkezett felhasználó eredményei, a legújabbal kezdve"""
+  all(limit: Int, offset: Int): HistoryList!
+}
+
+type HistoryMutation {
+  create(input: HistoryCreateInput!): History!
+}
+
+type Uptime {
+  seconds: Float!
+  formatted: String!
+}
+
+type Health {
+  timestamp: String!
+  uptime: Uptime!
+  environment: String!
+}
+
+type AboutCreator {
+  name: String!
+  github: String!
+}
+
+type About {
+  name: String!
+  description: String!
+  creator: AboutCreator!
+}
+
+type HealthQuery {
+  uptime: Health!
+  about: About!
+}
+
+"""
+Feladatok csoportja. A felhasználó a saját és a vele megosztott kategóriákat látja.
+"""
+type Category {
+  id: UUID!
+  name: String!
+  description: String
+
+  """Megosztási kód: csak a tulajdonos látja"""
+  shareCode: String
+  createdBy: UUID!
+  creator: PublicUser!
+  isOwner: Boolean!
+  canEdit: Boolean!
+  tasks(limit: Int, offset: Int): TaskList!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+input CategoryCreateInput {
+  name: String!
+  description: String
+}
+
+input CategoryUpdateInput {
+  name: String
+  description: String
+}
+
+type CategoryQuery {
+  all(ownership: Ownership = ALL, limit: Int, offset: Int): CategoryList!
+  one(id: UUID!): Category!
+}
+
+type CategoryMutation {
+  create(input: CategoryCreateInput!): Category!
+  update(id: UUID!, input: CategoryUpdateInput!): Category!
+
+  """Csak a tulajdonos törölheti"""
+  delete(id: UUID!): Category!
+}
+
+"""
+A date-time string at UTC, such as 2007-12-03T10:15:30Z, compliant with the `date-time` format outlined in section 5.6 of the RFC 3339 profile of the ISO 8601 standard for representation of dates and times using the Gregorian calendar.
+"""
+scalar DateTime
+
+"""
+A field whose value is a generic Universally Unique Identifier: https://en.wikipedia.org/wiki/Universally_unique_identifier.
+"""
+scalar UUID
+
+"""
+The `JSON` scalar type represents JSON values as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf).
+"""
+scalar JSON
+
+"""Represents NULL values"""
+scalar Void
+
+"""
+A kategóriák / tesztek listázása: ALL = a sajátok és a megosztottak, OWN = csak a sajátok, SHARED = csak a megosztottak
+"""
+enum Ownership {
+  ALL
+  OWN
+  SHARED
+}
+
+"""Egy felhasználó nyilvános adatai (pl. egy kategória létrehozója)"""
+type PublicUser {
+  id: UUID!
+  name: String!
+}
+
+type CategoryList {
+  items: [Category!]!
+  totalCount: Int!
+}
+
+type TaskList {
+  items: [Task!]!
+  totalCount: Int!
+}
+
+type TestList {
+  items: [Test!]!
+  totalCount: Int!
+}
+
+type HistoryList {
+  items: [History!]!
+  totalCount: Int!
+}

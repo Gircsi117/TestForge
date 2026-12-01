@@ -1,43 +1,26 @@
 import { FastifyReply, FastifyRequest } from "fastify";
-import { getStatusCode, UnauthorizedError } from "../modules/error.module";
-import db from "../database/db";
-import Server from "../modules/server.module";
-import { UserTable } from "../database/models/user.model";
-import { eq } from "drizzle-orm";
 
-export type HttpMehodeType = "GET" | "POST" | "PUT" | "DELETE";
+import { errorHandler } from "../modules/error.module";
+import AuthService from "../services/auth.service";
+import { HttpMehode } from "../types/http.type";
 
 interface RouteDefinition {
-  (method: HttpMehodeType, path: string): MethodDecorator;
+  (method: HttpMehode, path: string): MethodDecorator;
   Auth(): MethodDecorator;
 }
 
-// Intézi a függvény letárolását és a hibakezelést
-function RouteFunction(method: HttpMehodeType, path: string) {
-  return function (
-    target: any,
-    propertyName: string,
-    descriptor: PropertyDescriptor,
-  ) {
+//*------------------------------------------------------------------------------------------------------------------
+//* Route creation and Error handling
+//*------------------------------------------------------------------------------------------------------------------
+function RouteFunction(method: HttpMehode, path: string) {
+  return function (target: any, _propertyName: string, descriptor: PropertyDescriptor) {
     const originalMethod = descriptor.value;
 
-    // Az eredeti metódus típusát módosítjuk
-    descriptor.value = async function (
-      request: FastifyRequest,
-      reply: FastifyReply,
-    ) {
+    descriptor.value = async function (request: FastifyRequest, reply: FastifyReply) {
       try {
         return await originalMethod.call(this, request, reply);
       } catch (err) {
-        const error = err as Error;
-        console.log(error);
-
-        reply.code(getStatusCode(error) || 500);
-        return reply.send({
-          statusCode: reply.statusCode || 500,
-          message: error.message || "Internal Server Error",
-          error: error.name || "Error",
-        });
+        return errorHandler(err as Error, request, reply);
       }
     };
 
@@ -51,36 +34,23 @@ function RouteFunction(method: HttpMehodeType, path: string) {
   } as MethodDecorator;
 }
 
+//*------------------------------------------------------------------------------------------------------------------
+//* Check User Authentication
+//*------------------------------------------------------------------------------------------------------------------
 RouteFunction.Auth = function () {
-  return function (
-    target: object,
-    propertyName: string | symbol,
-    descriptor: PropertyDescriptor,
-  ) {
+  return function (_target: object, _propertyName: string | symbol, descriptor: PropertyDescriptor) {
     const originalMethod = descriptor.value;
 
-    descriptor.value = async function (
-      request: FastifyRequest,
-      reply: FastifyReply,
-    ) {
-      const accessToken = request.cookies.access_token;
+    if (typeof originalMethod !== "function") return descriptor;
 
-      if (!accessToken) throw new UnauthorizedError("No access token found!");
+    descriptor.value = async function (this: unknown, ...args: unknown[]) {
+      const [request, reply] = args as [FastifyRequest, FastifyReply];
 
-      const payload = Server.app.jwt.verify(accessToken) as { id: string };
-      if (!payload) throw new UnauthorizedError("Invalid access token!");
+      if (!request.currentUser) {
+        request.currentUser = await AuthService.checkAuth(request, reply);
+      }
 
-      const [user] = await db
-        .select()
-        .from(UserTable)
-        .where(eq(UserTable.id, payload.id))
-        .limit(1);
-
-      if (!user) throw new UnauthorizedError("User not found!");
-
-      request.currentUser = { ...user, password: "" };
-
-      return await originalMethod.call(this, request, reply);
+      return await originalMethod.call(this, ...args);
     };
 
     return descriptor;

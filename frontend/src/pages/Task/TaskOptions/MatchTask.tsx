@@ -2,6 +2,7 @@ import React from "react";
 import type { MatchOptions, TaskOptions, TaskType } from "../../../types/task.type";
 import Button from "../../../components/button/Button";
 import InfoBox from "../../../components/info/InfoBox";
+import Select from "../../../components/select/Select";
 import { FaPlus, FaTrash } from "react-icons/fa";
 
 type Props = {
@@ -132,18 +133,19 @@ const MatchTask: React.FC<Props> = ({ options, setOptions }) => {
             style={{ width: "100%" }}
             onChange={(e) => updateItemText(index, e.target.value)}
           />
-          <select
+          <Select
             value={item.group}
-            style={{ minWidth: "160px", padding: "6px 8px" }}
-            onChange={(e) => updateItemGroup(index, e.target.value)}
-          >
-            <option value="">— Válassz csoportot —</option>
-            {match.groups.map((group, gi) => (
-              <option key={gi} value={group}>
-                {group || `(${gi + 1}. csoport)`}
-              </option>
-            ))}
-          </select>
+            style={{ minWidth: "180px", width: "auto" }}
+            aria-label="Csoport"
+            options={[
+              { value: "", label: "— Válassz csoportot —" },
+              ...match.groups.map((group, gi) => ({
+                value: group,
+                label: group || `(${gi + 1}. csoport)`,
+              })),
+            ]}
+            onChange={(value) => updateItemGroup(index, value)}
+          />
           <Button
             icon={<FaTrash />}
             style={{ backgroundColor: "darkred" }}

@@ -1,29 +1,15 @@
-import { useEffect, useState } from "react";
-import ForgeAxios from "../../modules/axios.module";
-import type { Category } from "../../types/category.type";
 import Button from "../../components/button/Button";
 import { FaGear, FaPlus } from "react-icons/fa6";
-import { Link } from "react-router-dom";
+import { Link, useLoaderData, useRevalidator } from "react-router";
 import { getMonogram } from "../../modules/monogram.module";
 import AcceptShareModal from "../../components/share/AcceptShareModal";
 import Label from "../../components/label/Label";
 import { FaLock } from "react-icons/fa";
+import type { categoriesLoader } from "./category.data";
 
 const CategoriesPage = () => {
-  const [categories, setCategories] = useState<Category[]>([]);
-
-  const getCategories = async () => {
-    try {
-      const res = await ForgeAxios({ method: "GET", url: "/category" });
-      setCategories(res.data.categories || []);
-    } catch (error) {
-      console.log(error);
-    }
-  };
-
-  useEffect(() => {
-    getCategories();
-  }, []);
+  const categories = useLoaderData<typeof categoriesLoader>();
+  const { revalidate } = useRevalidator();
 
   return (
     <main>
@@ -39,7 +25,7 @@ const CategoriesPage = () => {
         <Link to="/categories/new" style={{ display: "inline-block" }}>
           <Button icon={<FaPlus />}>Új Kategória</Button>
         </Link>
-        <AcceptShareModal onAccepted={getCategories} />
+        <AcceptShareModal onAccepted={revalidate} />
       </div>
 
       <div className="card-grid">

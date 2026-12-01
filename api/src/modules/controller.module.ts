@@ -1,10 +1,11 @@
 import { FastifyInstance } from "fastify";
 
+import { HttpMehode } from "../types/http.type";
+
 type RegisterOptions = Parameters<FastifyInstance["register"]>[1];
 
-type RouteMethodes = "GET" | "POST" | "PUT" | "DELETE";
 type RouteType = {
-  method: RouteMethodes;
+  method: HttpMehode;
   path: string;
   handler: Function;
 };

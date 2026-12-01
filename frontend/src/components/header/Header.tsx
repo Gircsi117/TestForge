@@ -1,4 +1,4 @@
-import { useLocation } from "react-router-dom";
+import { useLocation } from "react-router";
 import { useAuthStore } from "../../stores/auth.store";
 import { UserRoles } from "../../types/user.type";
 import { getMonogram } from "../../modules/monogram.module";
